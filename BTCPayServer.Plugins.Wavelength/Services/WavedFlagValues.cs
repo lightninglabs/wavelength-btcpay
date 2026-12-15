@@ -36,8 +36,8 @@ namespace BTCPayServer.Plugins.Wavelength.Services;
 /// 8.8.8.8. Core's check and waved's actual dial target can therefore disagree completely, which is
 /// exactly the gap ValidateServer closes by rejecting anything but a bare host:port (optionally
 /// http(s)-prefixed) outright, independent of what core already allowed, and independent of whether
-/// core's check even runs before this plugin's own Create does (on the pinned submodule it does not;
-/// on BTCPay's current release line it does - see WavedOperatorServer) - this check is a primary
+/// core's check even runs before this plugin's own Create does (on BTCPay 2.4.x it does not; on 2.5.0
+/// and later, including the pinned submodule, it does - see WavedOperatorServer) - this check is a primary
 /// defense either way, not a backstop that assumes core's check already ran.
 ///
 /// What this deliberately does not do: resolve DNS. A name that looks public here can resolve to an
@@ -260,13 +260,15 @@ public static class WavedFlagValues
     /// and core's answer to "is this a local address" cannot drift apart for the shapes core
     /// recognises - loopback, RFC1918, the .internal/.local/.lan suffixes, a dotless name.
     ///
-    /// It is not enough on its own, which is why this wrapper exists rather than the call being
-    /// made directly. Core's check compares against its own fixed list of prefixes and does not
-    /// cover every address that is only reachable from inside a deployment: an IPv4 link-local
-    /// address (169.254.0.0/16) is not classified local by it - and that is exactly the range a
-    /// cloud metadata service answers on at 169.254.169.254, which is the highest-value target for
-    /// a request issued from inside a hosting provider's network. IPv6 link-local (fe80::/10) and
-    /// unique-local (fc00::/7) addresses are missed too. Those three are added here.
+    /// It is not enough on its own on every BTCPay version the plugin accepts, which is why this
+    /// wrapper exists rather than the call being made directly. On BTCPay 2.4.x core's check only
+    /// recognises loopback and RFC 1918, and misses addresses that are only reachable from inside a
+    /// deployment: IPv4 link-local (169.254.0.0/16) - exactly the range a cloud metadata service
+    /// answers on at 169.254.169.254, the highest-value target for a request issued from inside a
+    /// hosting provider's network - plus IPv6 link-local (fe80::/10) and unique-local (fc00::/7).
+    /// Those three are added here. From 2.5.0 (the pinned submodule) core classifies every
+    /// non-public range as local, these three included, so the checks below are redundant there but
+    /// stay for as long as the plugin's Dependencies accept 2.4.x.
     ///
     /// What this deliberately does not do is resolve DNS, so a public name that resolves to a
     /// private address at fetch time still gets through - see the class doc comment. This narrows

@@ -9,6 +9,26 @@ CONFIGURATION="${1:-Release}"
 STAGE_DIR="build/$PLUGIN_NAME"
 OUTPUT_DIR="packaged"
 
+# Optional: package waved for only these RIDs (space- or comma-separated, e.g.
+# WAVED_RIDS=linux-x64), instead of all four. Each waved binary adds ~22 MB to the .btcpay, and
+# with all four the package (~104 MiB) exceeds the 100 MiB request body limit btcpayserver-docker's
+# nginx puts on a manual upload. A single-RID package is ~40 MB, but it can only run waved on
+# that platform - for testing on a known server, not for distribution. It goes to its own output
+# directory so it is never mistaken for the complete package. The BTCPay Plugin Builder doesn't
+# run this script, so its packages always carry every RID.
+ALL_RIDS="linux-x64 linux-arm64 osx-x64 osx-arm64"
+WAVED_RIDS="${WAVED_RIDS:-}"
+WAVED_RIDS="${WAVED_RIDS//,/ }"
+if [ -n "${WAVED_RIDS// /}" ]; then
+    for rid in $WAVED_RIDS; do
+        case " $ALL_RIDS " in
+            *" $rid "*) ;;
+            *) echo "Error: unknown RID '$rid' in WAVED_RIDS (expected some of: $ALL_RIDS)"; exit 1 ;;
+        esac
+    done
+    OUTPUT_DIR="packaged/only-$(echo $WAVED_RIDS | tr ' ' '+')"
+fi
+
 if [ ! -f "$PLUGIN_DIR/$PLUGIN_NAME.csproj" ]; then
     echo "Error: project not found at $PLUGIN_DIR/$PLUGIN_NAME.csproj"
     exit 1
@@ -42,7 +62,17 @@ cp "$PUBLISH_OUTPUT/$PLUGIN_NAME.deps.json" "$STAGE_DIR/"
 [ -f "$PUBLISH_OUTPUT/$PLUGIN_NAME.pdb" ] && cp "$PUBLISH_OUTPUT/$PLUGIN_NAME.pdb" "$STAGE_DIR/"
 [ -f "$PUBLISH_OUTPUT/$PLUGIN_NAME.xml" ] && cp "$PUBLISH_OUTPUT/$PLUGIN_NAME.xml" "$STAGE_DIR/"
 
-if [ -d "$PUBLISH_OUTPUT/Native" ]; then
+if [ -d "$PUBLISH_OUTPUT/Native" ] && [ -n "${WAVED_RIDS// /}" ]; then
+    for rid in $WAVED_RIDS; do
+        if [ ! -f "$PUBLISH_OUTPUT/Native/$rid/waved" ]; then
+            echo "Error: WAVED_RIDS asks for $rid, but $PUBLISH_OUTPUT/Native/$rid/waved doesn't exist."
+            exit 1
+        fi
+        mkdir -p "$STAGE_DIR/Native/$rid"
+        cp -r "$PUBLISH_OUTPUT/Native/$rid/." "$STAGE_DIR/Native/$rid/"
+    done
+    echo "Packaging waved for $WAVED_RIDS only - this package can't run waved on any other platform."
+elif [ -d "$PUBLISH_OUTPUT/Native" ]; then
     cp -r "$PUBLISH_OUTPUT/Native" "$STAGE_DIR/"
 else
     echo "Warning: no Native/ directory in publish output - the packaged plugin won't be able to start waved for any store."
@@ -52,5 +82,5 @@ echo "Packing .btcpay via BTCPayServer.PluginPacker..."
 dotnet run --project btcpayserver/BTCPayServer.PluginPacker -- "$STAGE_DIR" "$PLUGIN_NAME" "$OUTPUT_DIR"
 
 echo ""
-echo "Done. Upload the .btcpay file printed above via Server Settings -> Plugins -> Upload"
-echo "(or drop it directly into your BTCPay data directory's Plugins/ folder)."
+echo "Done. Upload the .btcpay file printed above via Server Settings -> Plugins -> Upload Plugin,"
+echo "or see the README's Installation section for installing it without an upload."
