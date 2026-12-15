@@ -35,9 +35,30 @@ Upload that file as described below.
 ## Installation
 
 1. In BTCPay Server, go to **Server Settings → Plugins → Upload Plugin** and upload the `.btcpay`
-   file, or drop it directly into your BTCPay data directory's `Plugins/` folder.
+   file.
 2. Restart BTCPay Server.
 3. Confirm it loaded: **Server Settings → Plugins** should list "Wavelength."
+
+The full package bundles `waved` for all four supported platforms and is just over 100 MiB, which
+is more than the reverse proxy in front of many BTCPay Servers accepts for an upload
+(btcpayserver-docker's nginx allows 100 MiB; the upload fails with HTTP 413). Installing from the
+plugin directory is not affected, since BTCPay downloads the package itself. For a manual upload,
+either:
+
+- build a package that only carries `waved` for the server's own platform (about 40 MB) - it
+  cannot run `waved` anywhere else, so use it for testing on a known server, not for
+  distribution:
+
+  ```bash
+  WAVED_RIDS=linux-x64 scripts/build-plugin.sh   # or linux-arm64, osx-x64, osx-arm64
+  ```
+
+  It is written to `packaged/only-<rid>/` rather than `packaged/`; or
+- skip the upload: copy the `.btcpay` file into the BTCPay data directory's `Plugins/` folder as
+  `BTCPayServer.Plugins.Wavelength.btcpay`, add the line
+  `install:BTCPayServer.Plugins.Wavelength` to the `commands` file in that same folder (create it
+  if it doesn't exist), and restart BTCPay Server. The file on its own is not enough: BTCPay only
+  unpacks a `.btcpay` there when `commands` asks it to.
 
 By default, each store's `waved` data lives under `<BTCPay data dir>/Plugins/Wavelength/stores/`,
 listens on loopback starting at port `10029`, and defaults to whatever network this BTCPay
