@@ -23,12 +23,11 @@
     var token = await TokenProtector.GetOrCreateTokenAsync(Model.StoreId);
 
     // "server" (waved's own Ark operator address) is baked into every sample below, pre-filled with
-    // the real default for its network - not because this plugin or the exact BTCPay Server version
-    // it's built against (the pinned submodule, v2.4.2) requires the key to be present, but because
-    // BTCPay's current release line does, refusing to save ANY custom connection string with no
-    // "server" key for a non-admin, before this plugin ever sees the string on that version. See
-    // WavedOperatorServer's class doc comment for the version-by-version detail (an earlier version
-    // of this page assumed only one version's behaviour, in both directions). defaultServer matches
+    // the real default for its network - not because this plugin requires the key to be present,
+    // but because BTCPay Server 2.5.0 and later (including the pinned submodule) does, refusing to
+    // save ANY custom connection string with no "server" key for a non-admin, before this plugin
+    // ever sees the string. 2.4.x did not, and the plugin still accepts 2.4.x - see
+    // WavedOperatorServer's class doc comment for the version-by-version detail. defaultServer matches
     // whatever network this store's wallet would actually run on if "network" were left unset
     // (WavedConfig.Network, itself BTCPay's own ambient network unless overridden); signetServer is
     // always signet's, for the sample that explicitly overrides network=signet.

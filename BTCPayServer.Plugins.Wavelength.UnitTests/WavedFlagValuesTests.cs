@@ -125,8 +125,11 @@ public class WavedFlagValuesTests
     [Theory]
     [InlineData("peer.example.com:9735")]
     [InlineData("peer.example.com:9735,other.example.com:9735")]
-    [InlineData("203.0.113.10:9735")]
-    [InlineData("[2001:db8::1]:9735")]
+    // Literals must be genuinely publicly routable, not the RFC 5737/3849 documentation ranges
+    // (203.0.113.0/24, 2001:db8::/32): BTCPay core's IsLocalNetwork, which IsLocalHost asks first,
+    // treats every non-public range as local since 2.5.0, documentation ranges included.
+    [InlineData("1.1.1.1:9735")]
+    [InlineData("[2606:4700:4700::1111]:9735")]
     public void PublicPeersAreAccepted(string entry)
     {
         Assert.True(WavedFlagValues.Validate(Flags((WavedFlagValues.BtcwalletPeersFlag, entry)), out var error));
@@ -263,12 +266,30 @@ public class WavedFlagValuesTests
     [InlineData("http://wavelength.lightning.finance:443")]
     [InlineData("wavelength.lightning.finance:443")]
     [InlineData("HTTPS://wavelength.lightning.finance:443")]
-    [InlineData("203.0.113.10:10010")]
-    [InlineData("[2001:db8::1]:10010")]
+    // Genuinely public literals, for the same reason as PublicPeersAreAccepted.
+    [InlineData("1.1.1.1:10010")]
+    [InlineData("[2606:4700:4700::1111]:10010")]
     public void PublicServerValuesAreAccepted(string value)
     {
         Assert.True(WavedFlagValues.Validate(Flags((WavedFlagValues.ServerFlag, value)), out var error));
         Assert.Null(error);
+    }
+
+    [Theory]
+    // Ranges that are not publicly routable but that neither RFC 1918 nor loopback covers. BTCPay
+    // core's IsLocalNetwork classifies all of them as local since 2.5.0 (before that it checked only
+    // loopback and RFC 1918), and IsLocalHost inherits that by asking core first - so this pins the
+    // stricter behavior the plugin gets from the 2.5.0 submodule rather than leaving it implicit.
+    [InlineData("100.64.0.1:9735")]          // carrier-grade NAT (RFC 6598)
+    [InlineData("198.18.0.1:9735")]          // benchmarking (RFC 2544)
+    [InlineData("203.0.113.10:9735")]        // documentation (RFC 5737)
+    [InlineData("[2001:db8::1]:9735")]       // documentation (RFC 3849)
+    [InlineData("[2002:a00:1::]:9735")]      // 6to4 wrapping 10.0.0.1
+    [InlineData("[64:ff9b::a00:1]:9735")]    // NAT64 wrapping 10.0.0.1
+    public void NonPublicRangesCoreClassifiesAsLocalAreRejected(string entry)
+    {
+        Assert.False(WavedFlagValues.Validate(Flags((WavedFlagValues.BtcwalletPeersFlag, entry)), out var error));
+        Assert.NotNull(error);
     }
 
     [Theory]

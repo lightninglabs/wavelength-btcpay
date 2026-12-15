@@ -13,8 +13,13 @@ Each BTCPay store that uses it gets its own isolated `waved` process — its own
 
 ## Build
 
-You will need a `waved` binary, which you can either download from the [Wavelength Releases](https://github.com/lightninglabs/wavelength/releases), or compile yourself.
-On Linux for example, place the binary into your `wavelength-btcpay/BTCPayServer.Plugins.Wavelength/Native/linux-x64` folder.
+`scripts/build-plugin.sh` (and `dotnet publish` generally, including the BTCPay Plugin Builder)
+fetches and verifies the pinned [Wavelength release](https://github.com/lightninglabs/wavelength/releases)'s
+`waved` binary for every supported platform automatically - see `scripts/fetch-waved-native.sh`
+for the pinned version and how to bump it. You only need to place one yourself if you're
+developing against a local build of `waved`: drop it into
+`wavelength-btcpay/BTCPayServer.Plugins.Wavelength/Native/<rid>/` (e.g. `Native/linux-x64/`
+on Linux x64) and it takes precedence over the automatically-fetched one.
 
 Then, run the `build-plugin.sh` script.
 
@@ -30,9 +35,30 @@ Upload that file as described below.
 ## Installation
 
 1. In BTCPay Server, go to **Server Settings → Plugins → Upload Plugin** and upload the `.btcpay`
-   file, or drop it directly into your BTCPay data directory's `Plugins/` folder.
+   file.
 2. Restart BTCPay Server.
 3. Confirm it loaded: **Server Settings → Plugins** should list "Wavelength."
+
+The full package bundles `waved` for all four supported platforms and is just over 100 MiB, which
+is more than the reverse proxy in front of many BTCPay Servers accepts for an upload
+(btcpayserver-docker's nginx allows 100 MiB; the upload fails with HTTP 413). Installing from the
+plugin directory is not affected, since BTCPay downloads the package itself. For a manual upload,
+either:
+
+- build a package that only carries `waved` for the server's own platform (about 40 MB) - it
+  cannot run `waved` anywhere else, so use it for testing on a known server, not for
+  distribution:
+
+  ```bash
+  WAVED_RIDS=linux-x64 scripts/build-plugin.sh   # or linux-arm64, osx-x64, osx-arm64
+  ```
+
+  It is written to `packaged/only-<rid>/` rather than `packaged/`; or
+- skip the upload: copy the `.btcpay` file into the BTCPay data directory's `Plugins/` folder as
+  `BTCPayServer.Plugins.Wavelength.btcpay`, add the line
+  `install:BTCPayServer.Plugins.Wavelength` to the `commands` file in that same folder (create it
+  if it doesn't exist), and restart BTCPay Server. The file on its own is not enough: BTCPay only
+  unpacks a `.btcpay` there when `commands` asks it to.
 
 By default, each store's `waved` data lives under `<BTCPay data dir>/Plugins/Wavelength/stores/`,
 listens on loopback starting at port `10029`, and defaults to whatever network this BTCPay
@@ -181,15 +207,13 @@ source for the exact list and the reasoning behind it.
 
 **`server` is this store's Ark operator address.** Whether it's strictly *required* depends on which
 BTCPay Server version you run: this plugin's own code never requires it (leave it out and `waved`
-uses its own built-in default for whichever `network` you chose), and the exact BTCPay Server
-version this plugin is built against (v2.4.2) doesn't require it either - but BTCPay's current
-release line does, refusing to save *any* custom Lightning connection string with no `server` key
-at all unless the person saving it is a server administrator, and that check runs before this plugin
-ever sees the string on that version. Since most real deployments are closer to that version than to
-the exact one this plugin is pinned to, the samples above include `server` with the right default
-for each network - the same address `waved` would use anyway if `server` were left unset - so there
-is nothing to figure out for the common case, and the samples work regardless of which BTCPay Server
-version you're on. Only change the value if you run (or were given access to) a different Ark
+uses its own built-in default for whichever `network` you chose), and BTCPay Server 2.4.x doesn't
+require it either - but BTCPay Server 2.5.0 and later does, refusing to save *any* custom Lightning
+connection string with no `server` key at all unless the person saving it is a server
+administrator, and that check runs before this plugin ever sees the string. So the samples above
+include `server` with the right default for each network - the same address `waved` would use
+anyway if `server` were left unset - so there is nothing to figure out for the common case, and the
+samples work regardless of which BTCPay Server version you're on. Only change the value if you run (or were given access to) a different Ark
 operator, and keep it matching whichever `network` you use: `waved` does not cross-check the two for
 you.
 
