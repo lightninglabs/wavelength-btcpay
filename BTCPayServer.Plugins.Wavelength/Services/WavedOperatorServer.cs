@@ -6,36 +6,33 @@ namespace BTCPayServer.Plugins.Wavelength.Services;
 /// "server.host" itself.
 ///
 /// Whether "server" is required for a non-admin to save a connection string at all depends on
-/// exactly which BTCPay Server version is running - a genuine, confirmed difference between
-/// versions, not a single fact this comment can state once:
+/// which BTCPay Server version is running - the plugin's Dependencies accept both of these, so
+/// both still matter:
 ///
-///  - The exact version this plugin is pinned to and built against (the `btcpayserver` submodule,
-///    currently v2.4.2) does NOT require it: `BTCPayServer.Extensions.IsSafe` there returns true
-///    (safe) precisely when the "server" key is absent -
-///    `if (!kv.TryGetValue("server", out var server)) return true;` - and
+///  - BTCPay Server 2.4.x (the oldest line the plugin accepts, >=2.4.2) does NOT require it:
+///    `BTCPayServer.Extensions.IsSafe` there returns true (safe) precisely when the "server" key
+///    is absent - `if (!kv.TryGetValue("server", out var server)) return true;` - and
 ///    LightningLikePaymentHandler.ValidatePaymentMethodConfig calls
 ///    `_lightningClientFactory.Create(...)` (reaching this plugin's own Create, and therefore its
-///    own token/approval/allowlist/value checks) BEFORE it ever calls `client.IsSafe(...)`. Both
-///    verified directly against the pinned submodule's source, not inferred.
-///  - BTCPay core's current release line (its `master` branch at the time of writing, and - by a
-///    store owner's own reproduction - whatever more recent official release they were actually
-///    running) DOES require it: the equivalent check there,
-///    `BTCPayServer.Extensions.IsSafeLightningConnectionString`, returns false (unsafe) when
-///    "server" is absent, and `LightningLikePaymentHandler.ValidatePaymentMethodConfig` calls that
-///    check directly on the raw connection string BEFORE this plugin's Create is ever reached -
-///    the exact ordering this comment used to wrongly claim for the pinned version too. A non-admin
-///    store owner who saves this plugin's old "type=wavelength;token=..." shape (no "server" key)
-///    against a BTCPay Server running that version is refused outright, with core's own generic
-///    error naming none of this plugin's actual concerns ("...should not contain parameters ending
-///    in 'filepath' or 'directorypath', use custom LND TLS handling, point to a local endpoint, or
-///    use a DNS name for a non-HTTP endpoint.") - and this plugin cannot intercept, customize, or
-///    work around that refusal, since it never even sees the connection string.
+///    own token/approval/allowlist/value checks) BEFORE it ever calls `client.IsSafe(...)`.
+///    Verified against v2.4.2's source.
+///  - BTCPay Server 2.5.0 and later - including the version this plugin is pinned to and built
+///    against (the `btcpayserver` submodule, currently v2.5.0) - DOES require it: the equivalent
+///    check there, `BTCPayServer.Extensions.IsSafeLightningConnectionString`, returns false
+///    (unsafe) when "server" is absent, and `LightningLikePaymentHandler.ValidatePaymentMethodConfig`
+///    calls that check directly on the raw connection string BEFORE this plugin's Create is ever
+///    reached. A non-admin store owner who saves a "type=wavelength;token=..." string with no
+///    "server" key is refused outright, with core's own generic error naming none of this plugin's
+///    actual concerns ("...should not contain parameters ending in 'filepath' or 'directorypath',
+///    use custom LND TLS handling, point to a local endpoint, or use a DNS name for a non-HTTP
+///    endpoint.") - and this plugin cannot intercept, customize, or work around that refusal, since
+///    it never even sees the connection string. Verified against v2.5.0's source and by running
+///    its check on the setup page's samples (all three pass; the same strings without "server",
+///    or with a scheme-less "host:port" server, do not).
 ///
-/// Because real-world BTCPay Server deployments are far more likely to be running something close
-/// to that second version than the exact pinned submodule, the setup page's samples and the README
-/// include "server" with a real default value in every one of them - not because this plugin or the
-/// pinned core version requires it, but because leaving it out breaks a plain copy-paste on the
-/// BTCPay Server versions a store owner is actually likely to be running.
+/// That is why the setup page's samples and the README include "server" with a real default value
+/// in every one of them - not because this plugin requires it, but because leaving it out breaks a
+/// plain copy-paste for a non-admin on 2.5.0 and later.
 ///
 /// Either way, a store owner who wants to point at a DIFFERENT Ark operator than waved's own
 /// built-in default has to write that value as something `new Uri(value, UriKind.Absolute)` parses

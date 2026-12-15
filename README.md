@@ -186,15 +186,13 @@ source for the exact list and the reasoning behind it.
 
 **`server` is this store's Ark operator address.** Whether it's strictly *required* depends on which
 BTCPay Server version you run: this plugin's own code never requires it (leave it out and `waved`
-uses its own built-in default for whichever `network` you chose), and the exact BTCPay Server
-version this plugin is built against (v2.4.2) doesn't require it either - but BTCPay's current
-release line does, refusing to save *any* custom Lightning connection string with no `server` key
-at all unless the person saving it is a server administrator, and that check runs before this plugin
-ever sees the string on that version. Since most real deployments are closer to that version than to
-the exact one this plugin is pinned to, the samples above include `server` with the right default
-for each network - the same address `waved` would use anyway if `server` were left unset - so there
-is nothing to figure out for the common case, and the samples work regardless of which BTCPay Server
-version you're on. Only change the value if you run (or were given access to) a different Ark
+uses its own built-in default for whichever `network` you chose), and BTCPay Server 2.4.x doesn't
+require it either - but BTCPay Server 2.5.0 and later does, refusing to save *any* custom Lightning
+connection string with no `server` key at all unless the person saving it is a server
+administrator, and that check runs before this plugin ever sees the string. So the samples above
+include `server` with the right default for each network - the same address `waved` would use
+anyway if `server` were left unset - so there is nothing to figure out for the common case, and the
+samples work regardless of which BTCPay Server version you're on. Only change the value if you run (or were given access to) a different Ark
 operator, and keep it matching whichever `network` you use: `waved` does not cross-check the two for
 you.
 
